@@ -1,0 +1,53 @@
+name: APK banao
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: unzip -o "PatangPech-Android*.zip"
+      - name: Game aur icon lagao
+        working-directory: PatangPech
+        run: |
+          cp ../game.html app/src/main/assets/index.html
+          sed -i 's/applicationId \x27com.example.patangpech\x27/applicationId \x27com.example.rangoliblocks\x27/' app/build.gradle
+          sed -i 's/android:label="Patang Pech"/android:label="Rangoli Blocks"/' app/src/main/AndroidManifest.xml
+          cd app/src/main
+          mkdir -p res/drawable res/drawable-anydpi-v26 res/values
+          cat > res/values/colors.xml <<'EOF'
+          <resources><color name="sky">#24102F</color></resources>
+          EOF
+          cat > res/drawable/kite.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#FF3D7F" android:pathData="M33,33h19v19h-19z"/>
+            <path android:fillColor="#FFC43D" android:pathData="M56,33h19v19h-19z"/>
+            <path android:fillColor="#22B573" android:pathData="M33,56h19v19h-19z"/>
+            <path android:fillColor="#18B4D9" android:pathData="M56,56h19v19h-19z"/>
+          </vector>
+          EOF
+          cat > res/drawable/icon.xml <<'EOF'
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+            <item android:drawable="@color/sky"/>
+            <item android:drawable="@drawable/kite"/>
+          </layer-list>
+          EOF
+          cat > res/drawable-anydpi-v26/icon.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@color/sky"/>
+            <foreground android:drawable="@drawable/kite"/>
+          </adaptive-icon>
+          EOF
+          sed -i 's/<application /<application android:icon="@drawable\/icon" /' AndroidManifest.xml
+      - run: gradle assembleDebug
+        working-directory: PatangPech
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RangoliBlocks-APK
+          path: PatangPech/app/build/outputs/apk/debug/app-debug.apk
