@@ -13,7 +13,37 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: unzip -o "PatangPech-Android*.zip"
+      - name: Icon lagao
+        working-directory: PatangPech/app/src/main
+        run: |
+          mkdir -p res/drawable res/drawable-anydpi-v26 res/values
+          cat > res/values/colors.xml <<'EOF'
+          <resources><color name="sky">#2B3A8C</color></resources>
+          EOF
+          cat > res/drawable/kite.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#FFCC1F" android:pathData="M54,26L74,48L54,70L34,48Z"/>
+            <path android:fillColor="#FF7A1A" android:pathData="M54,26L54,70L34,48Z"/>
+            <path android:fillColor="#E8246F" android:pathData="M54,70L47,80L61,80Z"/>
+            <path android:strokeColor="#1B1440" android:strokeWidth="2" android:pathData="M54,26L74,48L54,70L34,48ZM54,26L54,70M34,48Q54,32 74,48"/>
+          </vector>
+          EOF
+          cat > res/drawable/icon.xml <<'EOF'
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+            <item android:drawable="@color/sky"/>
+            <item android:drawable="@drawable/kite"/>
+          </layer-list>
+          EOF
+          cat > res/drawable-anydpi-v26/icon.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@color/sky"/>
+            <foreground android:drawable="@drawable/kite"/>
+          </adaptive-icon>
+          EOF
+          sed -i 's/<application /<application android:icon="@drawable\/icon" /' AndroidManifest.xml
       - run: gradle assembleDebug
         working-directory: PatangPech
       - uses: actions/upload-artifact@v4
         with:
+          name: PatangPech-APK
+          path: PatangPech/app/build/outputs/apk/debug/app-debug.apk
