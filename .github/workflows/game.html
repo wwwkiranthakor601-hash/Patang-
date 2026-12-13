@@ -1,0 +1,117 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;font-size:14px}[hidden]{display:none!important}</style>
+<title>Rangoli Blocks</title>
+<meta name="claude:search" content="Rangoli Blocks is a block puzzle game in Hinglish with an 8 by 8 board. Drag pieces to fill rows or columns, light diyas for bonus points and build combos. It has rangoli colours on a deep plum background.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: one full-screen canvas; score on top, square board, three pieces below; panel for game over */
+:root{--bg:#24102f;--paper:#fff4dc;--gold:#ffc43d;--pink:#e8246f}
+html,body{height:100%}
+body{background:var(--bg);color:var(--paper);font-family:system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#wrap{position:relative;height:100%}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#snd{position:absolute;top:8px;right:max(16px,env(safe-area-inset-right,0px));font:600 14px system-ui;background:none;color:var(--paper);border:1px solid #fff4dc66;padding:6px 10px;border-radius:6px}
+#panel{position:absolute;inset:0;display:grid;place-items:center;background:#24102fcc;padding:16px}
+.card{background:var(--paper);color:var(--bg);padding:20px 28px;text-align:center;border-radius:12px;box-shadow:0 0 0 4px var(--gold),0 0 0 8px var(--pink);max-width:320px}
+h1{font-size:1.8rem;margin:0 0 8px}
+p{margin:8px 0;line-height:1.5}
+#go{font:800 1.15rem system-ui;background:var(--pink);color:#fff;border:0;border-radius:8px;padding:12px 28px;margin-top:8px}
+button{cursor:pointer}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+</style>
+<div id="wrap">
+  <canvas id="c" aria-label="Rangoli Blocks board"></canvas>
+  <button id="snd">Awaaz: on</button>
+  <div id="panel" hidden><div class="card"><h1 id="head"></h1><p id="msg"></p><button id="go">Phir se khelo</button></div></div>
+</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d',{alpha:false}),$=i=>document.getElementById(i);
+const N=8,COL=['#ff3d7f','#ff8a1f','#ffc43d','#22b573','#18b4d9','#8b5cf6'];
+const SHAPES=['X','XX','X|X','XXX','X|X|X','XXXX','X|X|X|X','XXXXX','XX|XX','XXX|XXX|XXX','XX|X.','XX|.X','X.|XX','.X|XX','XXX|X..','XXX|..X','X..|XXX','..X|XXX','XXX|.X.','.X.|XXX','XX.|.XX','.XX|XX.','XXX|XXX','XX|XX|XX']
+ .map(s=>{const r=s.split('|'),cells=[];r.forEach((l,y)=>[...l].forEach((v,px)=>v=='X'&&cells.push([px,y])));return{cells,w:r[0].length,h:r.length}});
+let S,W,H,cs,bx,by,trayY,drag=null,fx=[],bits=[],ac,mute=false,best=0;
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+best=+store('rb-best')||0;mute=store('rb-mute')=='1';
+const fits=(p,gx,gy)=>p.cells.every(([a,b])=>gx+a>=0&&gy+b>=0&&gx+a<N&&gy+b<N&&!S.g[gy+b][gx+a]);
+const anywhere=p=>{for(let y=0;y<N;y++)for(let q=0;q<N;q++)if(fits(p,q,y))return true;return false};
+const rnd=n=>Math.random()*n|0;
+function deal(){let t;for(let i=0;i<30;i++){t=[0,1,2].map(()=>({...SHAPES[rnd(SHAPES.length)],col:1+rnd(COL.length),diya:Math.random()<.2}));
+  for(const p of t)p.d=p.diya?rnd(p.cells.length):-1;if(t.some(anywhere))break}
+  if(!t.some(anywhere))t[0]={...SHAPES[0],col:1,d:-1};S.tray=t}
+let busy=false,next=null;
+const need=()=>S.level+2;
+/* a new board for the current level: higher levels start with more filled cells, never a full line */
+function board(){const g=[...Array(N)].map(()=>Array(N).fill(0));let k=Math.min((S.level-1)*3,18);
+  while(k){const q=rnd(N),y=rnd(N);if(!g[y][q]&&g[y].filter(v=>v).length<5&&g.filter(r=>r[q]).length<5){g[y][q]=1+rnd(COL.length);k--}}
+  S.g=g;S.lines=0;S.combo=0;S.start=S.score;deal()}
+function begin(level,score){S={level,score,tray:[]};board();fx=[];bits=[];busy=false;dirty=true;$('panel').hidden=true;save()}
+const fresh=()=>begin(1,0);
+function panel(head,msg,btn,act){busy=true;dirty=true;setTimeout(()=>{$('head').textContent=head;$('msg').textContent=msg;$('go').textContent=btn;next=act;$('panel').hidden=false},400)}
+function over(){const l=S.level,sc=S.start;panel('Jagah khatam!','Level '+l+' · Score '+S.score+' · Best '+best,'Level '+l+' dobara khelo',()=>begin(l,sc))}
+const save=()=>store('rb-game',JSON.stringify(S));
+function load(){try{const s=JSON.parse(store('rb-game'));if(s&&s.level&&s.g.length==N&&s.tray.some(p=>p&&anywhere.call(null,p,S=s))){S=s;return}S=null}catch(e){S=null}fresh()}
+function tone(f,d=.12,at=0){if(mute||!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.14,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}
+function place(p,gx,gy){dirty=true;
+  p.cells.forEach(([a,b],i)=>S.g[gy+b][gx+a]=i==p.d?-p.col:p.col);S.score+=p.cells.length;tone(300,.08);
+  const rows=[],cols=[];for(let i=0;i<N;i++){if(S.g[i].every(v=>v))rows.push(i);if(S.g.every(r=>r[i]))cols.push(i)}
+  const n=rows.length+cols.length;
+  if(n){S.combo++;let diyas=0;const gone=new Set();rows.forEach(r=>{for(let i=0;i<N;i++)gone.add(r*N+i)});cols.forEach(q=>{for(let i=0;i<N;i++)gone.add(i*N+q)});
+    for(const k of gone){const y=k/N|0,q=k%N,v=S.g[y][q];if(v<0)diyas++;const col=COL[Math.abs(v)-1];
+      for(let j=0;j<2;j++)bits.push({x:bx+(q+.5)*cs,y:by+(y+.5)*cs,vx:(Math.random()-.5)*220,vy:-Math.random()*220,col,l:.8});S.g[y][q]=0}
+    let pts=10*n*n*S.combo+25*diyas;const clean=S.g.every(r=>r.every(v=>!v));if(clean)pts+=200;S.score+=pts;
+    const word=clean?'Saaf maidaan!':n>2?'Dhamaka!':n==2?'Shandaar!':'Wah!';
+    fx.push({t:word+(S.combo>1?' Combo ×'+S.combo:''),s:'+'+pts+(diyas?' (diya bonus)':''),l:1.3});
+    for(let i=0;i<n+1;i++)tone(520*Math.pow(1.25,i+Math.min(S.combo,5)),.18,i*.07);navigator.vibrate?.(40*n)}
+  else S.combo=0;
+  S.lines+=n;const done=S.lines>=need();if(done)S.score+=100*S.level;
+  if(S.score>best){best=S.score;store('rb-best',best)}
+  if(done){const l=S.level;S.level++;board();save();panel('Level '+l+' poora!','Bonus +'+100*l+' · Score '+S.score,'Level '+S.level+' shuru karo',()=>{busy=false;$('panel').hidden=true});return}
+  if(S.tray.every(t=>!t))deal();
+  if(!S.tray.some(t=>t&&anywhere(t))){store('rb-game','');over()}else save()}
+function size(){const d=Math.min(devicePixelRatio||1,2);W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);
+  sprites.clear();dirty=true;cs=Math.floor(Math.min(W-32,H-250,440)/N);bx=(W-cs*N)/2;by=110;trayY=by+cs*N+Math.min(80,(H-by-cs*N)/2)}
+let dirty=true;const sprites=new Map();
+function block(px,py,s,v,a=1){const u=Math.round(s),key=v+'/'+u;let im=sprites.get(key);
+  if(!im){const d=Math.min(devicePixelRatio||1,2);im=document.createElement('canvas');im.width=im.height=Math.ceil(u*d);const g=im.getContext('2d');g.scale(d,d);paint(g,u,v);sprites.set(key,im)}
+  x.globalAlpha=a;x.drawImage(im,px,py,s,s);x.globalAlpha=1}
+function paint(x,s,v){const px=0,py=0,col=COL[Math.abs(v)-1];x.fillStyle=col;x.beginPath();x.roundRect?x.roundRect(px+1,py+1,s-2,s-2,s*.18):x.rect(px+1,py+1,s-2,s-2);x.fill();
+  x.fillStyle='#ffffff55';x.fillRect(px+s*.18,py+s*.12,s*.64,s*.12);
+  const m=px+s/2,n=py+s/2;
+  if(v<0){x.fillStyle='#5a2a12';x.beginPath();x.arc(m,n+s*.05,s*.27,0,Math.PI);x.fill();x.fillStyle='#fff6a8';x.beginPath();x.ellipse(m,n-s*.11,s*.09,s*.17,0,0,7);x.fill()}
+  else{x.fillStyle='#ffffff66';for(let i=0;i<4;i++){const g=i*Math.PI/2;x.beginPath();x.arc(m+Math.cos(g)*s*.14,n+Math.sin(g)*s*.14,s*.07,0,7);x.fill()}}}
+const slot=i=>({x:W/2+(i-1)*Math.min(W/3,150),y:trayY});
+function move(e){const m=pos(e),k=drag.touch?1.5:1;drag.x=drag.sx+(m.x-drag.sx)*k;drag.y=drag.sy+(m.y-drag.sy)*k;dirty=true}
+function target(){const p=S.tray[drag.i],px=drag.x-p.w*cs/2,py=drag.y-p.h*cs-(drag.touch?60:-p.h*cs/2);return{p,px,py,gx:Math.round((px-bx)/cs),gy:Math.round((py-by)/cs)}}
+const pos=e=>{const r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+c.addEventListener('pointerdown',e=>{try{ac=ac||new AudioContext();ac.resume()}catch(_){}
+  if(drag||busy)return;const m=pos(e);
+  for(let i=0;i<3;i++){const s=slot(i);if(S.tray[i]&&Math.abs(m.x-s.x)<Math.min(W/6,75)&&Math.abs(m.y-s.y)<70){drag={i,...m,sx:m.x,sy:m.y,id:e.pointerId,touch:e.pointerType!='mouse'};c.setPointerCapture(e.pointerId);dirty=true;tone(440,.05)}}});
+c.addEventListener('pointermove',e=>{if(drag&&e.pointerId==drag.id)move(e)});
+c.addEventListener('pointerup',e=>{if(!drag||e.pointerId!=drag.id)return;move(e);const t=target(),i=drag.i;drag=null;if(fits(t.p,t.gx,t.gy)){S.tray[i]=null;place(t.p,t.gx,t.gy)}});
+c.addEventListener('pointercancel',()=>{drag=null;dirty=true});
+let last=0;
+function loop(now){const dt=Math.min((now-last)/1000||0,.05);last=now;
+  if(!dirty){requestAnimationFrame(loop);return}
+  const moving=fx.length+bits.length;x.fillStyle='#24102f';x.fillRect(0,0,W,H);
+  x.fillStyle='#fff4dc';x.textAlign='left';x.font='800 34px system-ui';x.fillText(S.score,bx,62);x.font='600 14px system-ui';x.fillStyle='#ffc43d';x.fillText('Best '+best,bx,84);x.fillText('Rangoli Blocks',bx,26);
+  x.textAlign='right';x.fillStyle='#fff4dc';x.font='800 24px system-ui';x.fillText('Level '+S.level,bx+cs*N,70);x.font='600 14px system-ui';x.fillStyle='#ffc43d';x.fillText('Lines '+Math.min(S.lines,need())+'/'+need(),bx+cs*N,90);
+  x.fillStyle='#3b1d4a';x.fillRect(bx-6,by-6,cs*N+12,cs*N+12);x.strokeStyle='#ffc43d';x.lineWidth=2;x.strokeRect(bx-6,by-6,cs*N+12,cs*N+12);
+  let t=null,gr=[],gc=[];
+  if(drag){t=target();if(fits(t.p,t.gx,t.gy)){const has=(q,y)=>S.g[y][q]||t.p.cells.some(([a,b])=>t.gx+a==q&&t.gy+b==y);
+    for(let i=0;i<N;i++){if([...Array(N).keys()].every(q=>has(q,i)))gr.push(i);if([...Array(N).keys()].every(y=>has(i,y)))gc.push(i)}}else t.bad=1}
+  for(let y=0;y<N;y++)for(let q=0;q<N;q++){x.fillStyle='#4a2a5c';x.fillRect(bx+q*cs+1,by+y*cs+1,cs-2,cs-2);if(S.g[y][q])block(bx+q*cs,by+y*cs,cs,S.g[y][q])}
+  if(t&&!t.bad)t.p.cells.forEach(([a,b])=>block(bx+(t.gx+a)*cs,by+(t.gy+b)*cs,cs,t.p.col,.4));
+  x.fillStyle='#ffffff44';gr.forEach(r=>x.fillRect(bx,by+r*cs,cs*N,cs));gc.forEach(q=>x.fillRect(bx+q*cs,by,cs,cs*N));
+  S.tray.forEach((p,i)=>{if(!p||drag&&drag.i==i)return;const s=slot(i),u=Math.min(cs*.55,(Math.min(W/3,150)-8)/p.w,120/p.h);
+    p.cells.forEach(([a,b],k)=>block(s.x-p.w*u/2+a*u,s.y-p.h*u/2+b*u,u,k==p.d?-p.col:p.col,anywhere(p)?1:.3))});
+  if(t)t.p.cells.forEach(([a,b],k)=>block(t.px+a*cs,t.py+b*cs,cs,k==t.p.d?-t.p.col:t.p.col,.95));
+  for(const b of bits){b.x+=b.vx*dt;b.y+=b.vy*dt;b.vy+=500*dt;b.l-=dt;x.globalAlpha=Math.max(0,b.l);x.fillStyle=b.col;x.beginPath();x.arc(b.x,b.y,4,0,7);x.fill()}x.globalAlpha=1;bits=bits.filter(b=>b.l>0);
+  x.textAlign='center';for(const f of fx){f.l-=dt;x.globalAlpha=Math.min(1,f.l*2);const y=by+cs*N/2-(1.3-f.l)*30;x.lineWidth=5;x.strokeStyle='#24102f';x.fillStyle='#ffc43d';x.font='800 28px system-ui';x.strokeText(f.t,W/2,y);x.fillText(f.t,W/2,y);x.font='800 22px system-ui';x.fillStyle='#fff';x.strokeText(f.s,W/2,y+30);x.fillText(f.s,W/2,y+30)}x.globalAlpha=1;fx=fx.filter(f=>f.l>0);
+  if(!S.score&&!drag){x.textAlign='center';x.fillStyle='#fff4dc';x.font='600 14px system-ui';x.fillText('Block ko kheench kar board par rakho',W/2,by+cs*N+22)}
+  dirty=moving>0;requestAnimationFrame(loop)}
+const label=()=>$('snd').textContent='Awaaz: '+(mute?'off':'on');
+$('snd').onclick=()=>{mute=!mute;store('rb-mute',mute?'1':'0');label()};$('go').onclick=()=>next();
+addEventListener('resize',size);label();size();load();requestAnimationFrame(loop);
+</script>
