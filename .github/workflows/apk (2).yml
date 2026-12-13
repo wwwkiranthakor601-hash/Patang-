@@ -16,7 +16,7 @@ jobs:
       - name: Game aur icon lagao
         working-directory: PatangPech
         run: |
-          cp ../game.html app/src/main/assets/index.html
+          cp cp ../.github/workflows/game.html app/src/main/assets/index.html
           sed -i 's/applicationId \x27com.example.patangpech\x27/applicationId \x27com.example.rangoliblocks\x27/' app/build.gradle
           sed -i 's/android:label="Patang Pech"/android:label="Rangoli Blocks"/' app/src/main/AndroidManifest.xml
           cd app/src/main
