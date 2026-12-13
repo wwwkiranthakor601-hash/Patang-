@@ -17,5 +17,3 @@ jobs:
         working-directory: PatangPech
       - uses: actions/upload-artifact@v4
         with:
-          name: PatangPech-APK
-          path: PatangPech/app/build/outputs/apk/debug/app-debug.apk
